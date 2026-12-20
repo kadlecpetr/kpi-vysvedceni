@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>KPI vysvědčení</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%231240e0%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-size=%2219%22 font-family=%22Arial%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3E1%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
@@ -429,7 +430,7 @@ let lockErr='';
 function renderLock(){
  setStat('Zamčeno');
  $('#app').innerHTML=`<section class="card empty lock"><h2>KPI vysvědčení</h2><p>Hodnocení a bonusy jsou zašifrované. Zadej heslo.</p>
- <form id="lf"><input type="password" id="pw" autocomplete="current-password" placeholder="Heslo" aria-label="Heslo" required>
+ <form id="lf"><input type="text" name="username" value="KPI vysvědčení" autocomplete="username" hidden><input type="password" id="pw" autocomplete="current-password" placeholder="Heslo" aria-label="Heslo" required>
  <label class="rem"><input type="checkbox" id="rem" checked> Zapamatovat v tomto prohlížeči</label>
  <div class="err" role="alert">${esc(lockErr)}</div><button class="b pri" type="submit">Odemknout</button></form></section>`;
  setTimeout(()=>$('#pw')?.focus(),0);
