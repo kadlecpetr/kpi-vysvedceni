@@ -302,33 +302,33 @@ const qRange=q=>dfmt(q.od)+' – '+dfmt(q.do);
 const wt=p=>D.nastaveni.rozdeleni==='rovnomerne'?1:p.objem;
 const activeQ=q=>D.projekty.filter(p=>(p.od||'0000')<=q.do&&(p.deadline>=q.od||q.mes.some(m=>H(m)?.projekty?.[p.id])));
 
-function calcQ(q){
+function calcQ(q,ms){
  const P=D.nastaveni.bonus,Wt=W(),kp=KP(),ko=KO(),WP=sum(kp,k=>k.w);
- const A=activeQ(q),tot=sum(A,wt);
- const done=q.mes.filter(m=>H(m));
+ const mes=ms||q.mes,done=mes.filter(m=>H(m)),f=done.length/3,A0=activeQ(q);
+ const A=done.length?A0.filter(p=>kp.some(k=>mes.some(m=>gP(m,p.id,k.id)))):A0,tot=sum(A,wt);
  const proj=A.map(p=>{
   const share=tot?wt(p)/tot:0,full=P*WP/Wt*share;
-  const g={};kp.forEach(k=>g[k.id]=q.mes.map(m=>gP(m,p.id,k.id)));
+  const g={};kp.forEach(k=>g[k.id]=mes.map(m=>gP(m,p.id,k.id)));
   const G=kp.filter(k=>g[k.id].some(x=>x)),wg=sum(G,k=>k.w);
   const cells={};let earned=0;
   kp.forEach(k=>{
    const gs=g[k.id].filter(x=>x);
    if(!gs.length){cells[k.id]={g:g[k.id],mx:0,e:0,na:true};return}
-   const avg=sum(gs,x=>PL[x])/gs.length,mx=full*k.w/wg,e=mx*avg;
+   const avg=sum(gs,x=>PL[x])/gs.length,mx=full*k.w/wg*f,e=mx*avg;
    cells[k.id]={g:g[k.id],mx,e,avg};earned+=e;
   });
-  return{p,share,full,cells,earned,ceka:!G.length};
+  return{p,share,full:full*f,cells,earned,ceka:!G.length};
  });
  const obec=ko.map(k=>{
-  const g=q.mes.map(m=>gO(m,k.id)),gs=g.filter(x=>x),mx=P*k.w/Wt;
+  const g=mes.map(m=>gO(m,k.id)),gs=g.filter(x=>x),mx=P*k.w/Wt*f;
   const avg=gs.length?sum(gs,x=>PL[x])/gs.length:null;
   return{k,g,mx,e:avg==null?0:mx*avg,avg,ceka:!gs.length};
  });
  const earned=sum(proj,x=>x.earned)+sum(obec,x=>x.e);
- const max=(A.length?P*WP/Wt:0)+sum(obec,x=>x.mx);
+ const max=((A.length?P*WP/Wt:0)+sum(ko,k=>P*k.w/Wt)),maxD=max*f;
  const ended=q.do<todayS();
  const fix=(D.nastaveni.fix||0)*3,premie=sum(done,m=>calcM(m).premie);
- return{q,proj,obec,earned,max,done,ended,fix,premie,total:fix*(done.length/3)+premie+earned,unalloc:A.length?0:P*WP/Wt,final:ended&&done.length===3};
+ return{q,proj,obec,earned,max,maxD,done,ended,fix,premie,total:fix*f+premie+earned,unalloc:A.length?0:P*WP/Wt,final:ended&&done.length===3};
 }
 
 function calcM(m){
@@ -400,12 +400,12 @@ function renderBanner(){
 
 function summary(){
  const qs=quarters(),cq=qOf(curM())||qs[0];
- const c=calcQ(cq),all=qs.map(calcQ).filter(x=>x.done.length);
+ const c=calcQ(cq),all=qs.map(x=>calcQ(x)).filter(x=>x.done.length);
  const ev=evMonths(),lm=ev[ev.length-1],cm=lm?calcM(lm):null;
  const next=D.projekty.filter(p=>p.deadline>=todayS()).sort((a,b)=>a.deadline<b.deadline?-1:1)[0];
  const nd=next?daysTo(next.deadline):0;
  return `<section class="card" aria-label="Souhrn"><div class="kp">
-  <button class="k" type="button" data-a="q" data-q="${cq.i}"><span>Bonus · ${qLab(cq)}</span><b>${c.done.length?kc(c.earned):'—'}</b><small>${c.done.length?'z '+kc(c.max)+(c.final?'':' · průběžně'):'zatím bez hodnocení · max '+kc(c.max)}</small></button>
+  <button class="k" type="button" data-a="q" data-q="${cq.i}"><span>Bonus · ${qLab(cq)}</span><b>${c.done.length?kc(c.earned):'—'}</b><small>${c.done.length?'z '+kc(c.maxD)+(c.final?'':' · '+c.done.length+' z 3 měsíců'):'zatím bez hodnocení · max '+kc(c.max)}</small></button>
   <div class="k"><span>Celkem získáno</span><b>${all.length?kc(sum(all,x=>x.earned)):'—'}</b><small>${all.length?'za '+all.length+' '+(all.length===1?'kvartál':all.length<5?'kvartály':'kvartálů'):'od '+dfmt(D.nastaveni.start+'-01')}</small></div>
   <button class="k y" type="button" data-a="m" data-m="${lm||''}"><span>Poslední vysvědčení</span><b>${cm&&cm.avg?dec(cm.avg):'—'}</b><small>${cm?mlow(lm)+' · '+cm.prosp:'první přijde '+dfmt(D.nastaveni.start+'-'+pad(lastDay(D.nastaveni.start)))}</small></button>
   <button class="k" type="button" data-a="v" data-v="pro"><span>Nejbližší termín</span><b>${next?esc(next.n):'—'}</b><small>${next?dfmt(next.deadline)+' · '+(nd===0?'dnes':'za '+nd+' '+dny(nd)):'žádný projekt před termínem'}</small></button>
@@ -441,7 +441,7 @@ function vVys(){
   <div class="prosp"><span>Celkový prospěch</span><b class="${c.prosp==='neprospěl'?'neg':c.prosp.includes('vyznam')?'pos':''}">${c.prosp}</b><span>průměr ${c.avg?dec(c.avg):'—'} · plnění ${pc(c.score)}</span></div></div>
   <div class="scroll"><table><thead>${head}</thead><tbody>${rows}${orow}${prow}</tbody></table></div>
   <div class="slovni">${h.shrnuti?`<div class="sh"><b>Slovní hodnocení.</b> ${esc(h.shrnuti)}</div>`:''}${cm}</div>
-  <div class="pfoot"><span>${cq?`Prémie za měsíc <b class="num" style="color:var(--ink)">${kc(c.premie)}</b> · Bonus za ${qLab(q)} ${cq.final?'':'průběžně '}<b class="num" style="color:var(--ink)">${kc(cq.earned)}</b> z ${kc(cq.max)} · <button class="b sm noprint" type="button" data-a="q" data-q="${q.i}">Rozpis bonusu</button>`:''}</span><span class="sign">Hodnotil<i>Aladin</i> · ${h.datum?dfmt(h.datum):''}</span></div>
+  <div class="pfoot"><span>${cq?`Prémie za měsíc <b class="num" style="color:var(--ink)">${kc(c.premie)}</b> · Bonus za měsíc <b class="num" style="color:var(--ink)">${kc(calcQ(q,[m]).earned)}</b> z ${kc(cq.max/3)} · za ${qLab(q)} ${cq.final?'':'zatím '}<b class="num" style="color:var(--ink)">${kc(cq.earned)}</b> z ${kc(cq.max)} · <button class="b sm noprint" type="button" data-a="q" data-q="${q.i}">Rozpis bonusu</button>`:''}</span><span class="sign">Hodnotil<i>Aladin</i> · ${h.datum?dfmt(h.datum):''}</span></div>
  </article><div class="acts noprint"><span class="sp"></span><button class="b sm" type="button" data-a="print">Vytisknout</button></div>`;
 }
 
@@ -452,8 +452,8 @@ function vBon(){
  const chips=`<div class="chips" role="tablist" aria-label="Kvartál">${qs.map(q=>{const c=calcQ(q);return`<button type="button" role="tab" class="chip${ui.q===q.i?' on':''}${q.od>todayS()?' fut':''}" aria-selected="${ui.q===q.i}" data-a="q" data-q="${q.i}">${qLab(q)} · ${mshort(q.mes[0])}–${mshort(q.mes[2])}<small>${c.done.length?kc(c.earned):''}</small></button>`}).join('')}</div>`;
  const q=qs.find(x=>x.i===ui.q),c=calcQ(q),kp=KP();
  const kpi=`<div class="kp" style="margin-bottom:16px">
-  <div class="k y"><span>${c.final?'Získáno':'Získáno průběžně'}</span><b>${c.done.length?kc(c.earned):'—'}</b><small>${c.done.length?pc(c.max?c.earned/c.max:0)+' z maxima':'zatím bez hodnocení'}</small></div>
-  <div class="k"><span>Maximum za kvartál</span><b>${kc(c.max)}</b><small>${qRange(q)}</small></div>
+  <div class="k y"><span>${c.final?'Získáno':'Získáno průběžně'}</span><b>${c.done.length?kc(c.earned):'—'}</b><small>${c.done.length?pc(c.maxD?c.earned/c.maxD:0)+' z maxima hodnocených měsíců':'zatím bez hodnocení'}</small></div>
+  <div class="k"><span>Maximum za kvartál</span><b>${kc(c.max)}</b><small>${kc(c.max/3)} za měsíc · ${qRange(q)}</small></div>
   <div class="k"><span>Hodnocené měsíce</span><b>${c.done.length} ze 3</b><small>${q.mes.map(m=>(H(m)?'✓ ':'· ')+mshort(m)).join('  ')}</small></div>
   <div class="k"><span>Příjem za kvartál ${c.final?'':'(průběžně)'}</span><b>${c.done.length?kc(c.total):'—'}</b><small>fix ${kc(D.nastaveni.fix||0)}/měs. + prémie ${kc(c.premie)} + bonus ${kc(c.earned)}</small></div>
   <div class="k"><span>Výplata</span><b>${c.final?'k výplatě':c.ended?'čeká':'—'}</b><small>${c.final?'kvartál je uzavřený':c.ended?'chybí hodnocení měsíců':'kvartál běží do '+dfmt(q.do)}</small></div>
@@ -463,8 +463,8 @@ function vBon(){
  const rows=kp.map(k=>{const t=sum(c.proj,x=>x.cells[k.id].e),tm=sum(c.proj,x=>x.cells[k.id].mx);
   return`<tr><td>${esc(k.n)}</td><td class="r mut">${k.w}\u00a0%</td>${c.proj.map(x=>{const e=x.cells[k.id];return`<td class="cell">${x.ceka?'<span class="mut">čeká</span>':e.na?'<span class="mut" title="Nehodnoceno – váha přešla na ostatní kritéria projektu">—</span>':`<span class="e">${kc(e.e)}</span><span class="mx">z ${kc(e.mx)} <span class="gs">${e.g.map(z=>badge(z,1)).join('')}</span></span>`}</td>`}).join('')}<td class="r"><span class="e">${kc(t)}</span><span class="mx">z ${kc(tm)}</span></td></tr>`}).join('');
  const orow=c.obec.map(o=>`<tr><td>${esc(o.k.n)}</td><td class="r mut">${o.k.w}\u00a0%</td><td colspan="${Math.max(1,c.proj.length)}">${o.ceka?'<span class="mut">čeká na hodnocení</span>':`<span class="e">${kc(o.e)}</span> <span class="mut">z ${kc(o.mx)}</span> <span class="gs">${o.g.map(z=>badge(z,1)).join('')}</span> <span class="mut">(za celou práci, ne za projekt)</span>`}</td><td class="r"><span class="e">${kc(o.e)}</span><span class="mx">z ${kc(o.mx)}</span></td></tr>`).join('');
- const srow=`<tr class="sum"><td>Celkem</td><td class="r mut">${W()}\u00a0%</td>${c.proj.map(x=>`<td><span class="e">${kc(x.earned)}</span><span class="mx">z ${kc(x.full)}</span></td>`).join('')}<td class="r"><span class="e">${kc(c.earned)}</span><span class="mx">z ${kc(c.max)}</span></td></tr>`;
- const note=`<p class="hint">Známky 1–5 se převádějí na plnění 100 / 75 / 50 / 25 / 0 %. Projektová kritéria (${sum(kp,k=>k.w)} % bonusu) se dělí mezi projekty ${D.nastaveni.rozdeleni==='rovnomerne'?'rovným dílem':'podle objemu rekonstrukce'}; kritérium, které projekt v kvartálu nemá (pomlčka), přenechá svou váhu ostatním kritériím projektu. Částka je průměr plnění za hodnocené měsíce.${c.final?'':' Dokud kvartál neskončí, je částka jen odhad podle dosavadních měsíců.'}${c.unalloc?` <b>V tomhle kvartálu zatím nejsou žádné projekty</b> – ${kc(c.unalloc)} z projektových kritérií není komu přiřadit, dokud se nedoplní nové projekty.`:''}</p>`;
+ const srow=`<tr class="sum"><td>Celkem</td><td class="r mut">${W()}\u00a0%</td>${c.proj.map(x=>`<td><span class="e">${kc(x.earned)}</span><span class="mx">z ${kc(x.full)}</span></td>`).join('')}<td class="r"><span class="e">${kc(c.earned)}</span><span class="mx">z ${kc(c.maxD)}</span></td></tr>`;
+ const note=`<p class="hint">Známky 1–5 se převádějí na plnění 100 / 75 / 50 / 25 / 0 %. Projektová kritéria (${sum(kp,k=>k.w)} % bonusu) se dělí mezi projekty ${D.nastaveni.rozdeleni==='rovnomerne'?'rovným dílem':'podle objemu rekonstrukce'}; kritérium, které projekt v kvartálu nemá (pomlčka), přenechá svou váhu ostatním kritériím projektu. Každý měsíc může přinést nejvýše třetinu bonusu za kvartál; kvartál je součet tří měsíců. Bonus se dělí jen mezi projekty, které se v daném období hodnotí; projekt, který ještě nezačal, podíl neodebírá.${c.final?'':' Dokud kvartál neskončí, je částka jen odhad podle dosavadních měsíců.'}${c.unalloc?` <b>V tomhle kvartálu zatím nejsou žádné projekty</b> – ${kc(c.unalloc)} z projektových kritérií není komu přiřadit, dokud se nedoplní nové projekty.`:''}</p>`;
  return chips+kpi+`<div class="scroll"><table class="bt"><thead>${head}</thead><tbody>${rows}${orow}${srow}</tbody></table></div>`+note;
 }
 
@@ -583,7 +583,7 @@ function vPra(){
  <div><h3>Známky</h3><table><thead><tr><th>Známka</th><th>Slovně</th><th class="r">Plnění</th></tr></thead><tbody>${[1,2,3,4,5].map(z=>`<tr><td>${badge(z,1)}</td><td>${GR[z][0]}</td><td class="r num">${PL[z]*100}\u00a0%</td></tr>`).join('')}</tbody></table>
  <p class="hint">Celkový prospěch: s vyznamenáním při průměru do 1,5 a bez horší známky než 2; neprospěl při jakékoli pětce; jinak prospěl.</p>
  <h3 style="margin-top:18px">Kvartály</h3><table><tbody>${qs.map(q=>`<tr><td>${qLab(q)}</td><td>${qRange(q)}</td><td class="r num">${kc(D.nastaveni.bonus)}</td></tr>`).join('')}</tbody></table></div></div>
- <h3 style="margin-top:22px">Jak hodnocení probíhá</h3><ol class="steps"><li>Během měsíce si do <b>Podkladů</b> zapisuješ, jak se na projektech daří (skluzy, náklady, vady, smlouvy, nájmy, počet příspěvků).</li><li>Na konci měsíce podklady zkopíruješ a pošleš Aladinovi se slovy „udělej KPI hodnocení za …“.</li><li>Aladin dá každému projektu známky 1–5 za každé kritérium, napíše slovní hodnocení a nahraje je sem. Vysvědčení se objeví po obnovení stránky.</li><li>Měsíčně máš fix ${kc(D.nastaveni.fix||0)} a prémii ${kc(D.nastaveni.premieMin||0)}–${kc(D.nastaveni.premieMax||0)} podle plnění daného měsíce (0 % = minimum, 100 % = maximum).</li><li>Z měsíčních známek se počítá bonus za kvartál: ${kc(D.nastaveni.bonus)} × váha kritéria × podíl projektu × plnění.</li></ol>
+ <h3 style="margin-top:22px">Jak hodnocení probíhá</h3><ol class="steps"><li>Během měsíce si do <b>Podkladů</b> zapisuješ, jak se na projektech daří (skluzy, náklady, vady, smlouvy, nájmy, počet příspěvků).</li><li>Na konci měsíce podklady zkopíruješ a pošleš Aladinovi se slovy „udělej KPI hodnocení za …“.</li><li>Aladin dá každému projektu známky 1–5 za každé kritérium, napíše slovní hodnocení a nahraje je sem. Vysvědčení se objeví po obnovení stránky.</li><li>Měsíčně máš fix ${kc(D.nastaveni.fix||0)} a prémii ${kc(D.nastaveni.premieMin||0)}–${kc(D.nastaveni.premieMax||0)} podle plnění daného měsíce (0 % = minimum, 100 % = maximum).</li><li>Za každý měsíc můžeš získat nejvýše třetinu bonusu (${kc(D.nastaveni.bonus/3)}): ${kc(D.nastaveni.bonus/3)} × váha kritéria × podíl projektu × plnění. Bonus za kvartál je součet tří měsíců.</li></ol>
  <p class="hint">Data jsou na GitHubu zašifrovaná heslem; bez hesla z nich nikdo nic nepřečte.</p>`;
 }
 
