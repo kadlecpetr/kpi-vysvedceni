@@ -203,6 +203,24 @@ main{max-width:var(--mw);padding-left:max(12px,env(safe-area-inset-left),var(--p
 @media(max-width:360px){.kp{gap:8px}.k b{font-size:18px}.k{padding:8px 10px}#tabs button{font-size:14px;padding:0 9px}}
 @media(max-height:480px) and (orientation:landscape){.lock{margin-top:2vh}.empty{padding:16px 12px}main{padding-top:10px}}
 @media print{.scroll td:first-child,.scroll th:first-child{position:static;box-shadow:none}.scroll{overflow:visible}}
+/* rozpočet a harmonogram */
+.ri input{border:1px solid transparent;background:transparent;border-radius:6px;padding:6px;font-size:14px;width:100%;min-width:70px}
+.ri input:hover,.ri input:focus{border-color:var(--line);background:var(--soft)}
+.ri input.n{text-align:right;font-variant-numeric:tabular-nums}
+.ri td{padding:3px 4px}
+.ri tfoot td{font-weight:600;border-top:2px solid var(--line);border-bottom:0;padding:8px}
+.rx{border:0;background:transparent;color:var(--mut);font-size:18px;width:32px;height:32px;border-radius:6px}
+.rx:hover{color:var(--neg);background:var(--soft)}
+.gantt{position:relative;margin:6px 0 16px}
+.gr{display:grid;grid-template-columns:minmax(90px,200px) minmax(0,1fr);gap:10px;align-items:center;font-size:13px;margin:5px 0}
+.gt{position:relative;height:18px;background:var(--soft);border-radius:5px}
+.gb{position:absolute;top:2px;bottom:2px;border-radius:4px;background:#d9dde3;overflow:hidden}
+.gb i{display:block;height:100%;background:#7d8590}
+.gb.late{background:#f6c9c6}.gb.late i{background:var(--neg)}
+.gtoday{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--co2);z-index:1}
+.sug{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.imp-l{display:inline-flex;align-items:center}
+.imp-l input{position:absolute;opacity:0;width:1px;height:1px}
 /* menší měřítko na větších obrazovkách */
 @media(min-width:1100px){body{zoom:.8}}
 @media(min-width:1600px){body{zoom:.72}}
@@ -250,7 +268,7 @@ const badge=(z,s)=>z?`<span class="g g${z}${s?' s':''}" title="${z} – ${GR[z][
 const LSP='kpi-vysvedceni-heslo',LSPOD='kpi-vysvedceni-podklady-v1';
 let D=null,REAL=null,demo=false,ENC=null;
 let ui={view:'vys',m:null,q:null,pm:null};
-const VIEWS=[['vys','Vysvědčení'],['bon','Bonus'],['pro','Projekty'],['pod','Podklady'],['pra','Pravidla']];
+const VIEWS=[['vys','Vysvědčení'],['bon','Bonus'],['pro','Projekty'],['roz','Rozpočet'],['har','Harmonogram'],['pod','Podklady'],['pra','Pravidla']];
 
 /* ---------- šifrování ---------- */
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -335,6 +353,8 @@ function calcM(m){
 /* ---------- ukázka ---------- */
 function makeDemo(src){
  const d=JSON.parse(JSON.stringify(src));d.hodnoceni={};
+ d.projekty[0].rozpocet=[{n:'Bourání a příprava',plan:80000,skut:76000,hot:100},{n:'Rozvody a instalace',plan:210000,skut:150000,hot:60},{n:'Omítky a podlahy',plan:260000,skut:60000,hot:20},{n:'Dokončovací práce',plan:200000,skut:0,hot:0}];
+ d.projekty[0].harmonogram=[{n:'Bourání',od:'2026-12-01',do:'2026-12-12',hot:100,konec:'2026-12-14'},{n:'Rozvody',od:'2026-12-13',do:'2027-01-02',hot:60},{n:'Omítky a podlahy',od:'2027-01-03',do:'2027-01-10',hot:20},{n:'Dokončení',od:'2027-01-11',do:'2027-01-15',hot:0}];
  let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
  const pick=a=>a[Math.floor(rnd()*a.length)];
  const ms=[d.nastaveni.start,addM(d.nastaveni.start,1),addM(d.nastaveni.start,2)];
@@ -486,6 +506,77 @@ function podText(m){
  return t;
 }
 
+
+/* ---------- rozpočet a harmonogram (úpravy jen v prohlížeči, trvale je ukládá Aladin do dat) ---------- */
+const LSR='kpi-vysvedceni-rozhar-v1';
+let OV={};try{OV=JSON.parse(localStorage.getItem(LSR)||'{}')||{}}catch{OV={}}
+const saveOV=()=>{try{localStorage.setItem(LSR,JSON.stringify(OV));setStat('Uloženo v tomto prohlížeči')}catch{setStat('Nelze uložit')}};
+const getR=(p,k)=>OV[p.id]?.[k]??(k==='roz'?p.rozpocet:p.harmonogram)??[];
+const setR=(p,k,v)=>{OV[p.id]=OV[p.id]||{};OV[p.id][k]=v;saveOV()};
+const pnum=v=>{const n=parseFloat(String(v??'').replace(/[\s\u00a0]|Kč|%/g,'').replace(',','.'));return isNaN(n)?0:n};
+const pdate=v=>{v=String(v||'').trim();let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);m=v.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);return m?m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]):''};
+const ddiff=(a,b)=>Math.round((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
+const gRoz=x=>x<=0.5?1:x<=3?2:x<=7?3:x<=15?4:5;
+const gHar=d=>d<=0?1:d<=7?2:d<=14?3:d<=28?4:5;
+const pctS=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toLocaleString('cs-CZ',{maximumFractionDigits:1})+'\u00a0%';
+
+function calcRoz(it){
+ const rows=it.map(r=>{const plan=pnum(r.plan),skut=pnum(r.skut),hot=Math.min(100,Math.max(0,pnum(r.hot)));
+  const odhad=hot>0?skut*100/hot:Math.max(plan,skut);return{plan,skut,hot,odhad,diff:odhad-plan}});
+ const plan=sum(rows,r=>r.plan),skut=sum(rows,r=>r.skut),odhad=sum(rows,r=>r.odhad);
+ const pct=plan?(odhad-plan)/plan*100:0;
+ return{rows,plan,skut,odhad,pct,z:plan?gRoz(pct):null};
+}
+function calcHar(it){
+ const t=todayS();
+ const rows=it.map(r=>{const od=pdate(r.od),dok=pdate(r.do),konec=pdate(r.konec),hot=Math.min(100,Math.max(0,pnum(r.hot)));
+  let skluz=0,odhad=false;
+  if(dok){
+   if(konec)skluz=ddiff(konec,dok);
+   else if(hot>=100)skluz=0;
+   else if(dok<t)skluz=ddiff(t,dok);
+   else if(od&&od<t){const dur=Math.max(1,ddiff(dok,od)),exp=ddiff(t,od)/dur*100,beh=exp-hot;if(beh>0){skluz=Math.round(beh/100*dur);odhad=true}}
+  }
+  return{od,dok,konec,hot,skluz,odhad};});
+ const dated=rows.filter(r=>r.dok);
+ const skluz=dated.length?Math.max(...dated.map(r=>r.skluz)):0;
+ return{rows,skluz,z:dated.length?gHar(skluz):null};
+}
+function rhHead(view){
+ if(!ui.rp||!D.projekty.find(p=>p.id===ui.rp))ui.rp=D.projekty[0].id;
+ const chips=`<div class="chips" role="tablist" aria-label="Projekt">${D.projekty.map(p=>{const k=view==='roz'?calcRoz(getR(p,'roz')):calcHar(getR(p,'har'));return`<button type="button" role="tab" class="chip${ui.rp===p.id?' on':''}" aria-selected="${ui.rp===p.id}" data-a="rp" data-p="${p.id}">${esc(p.n)}<small>${k.z?k.z:''}</small></button>`}).join('')}</div>`;
+ return{chips,p:D.projekty.find(p=>p.id===ui.rp)};
+}
+const csvBtns=(k)=>`<div class="acts"><button class="b sm" type="button" data-a="radd" data-k="${k}">+ ${k==='roz'?'Položka':'Etapa'}</button><label class="b sm imp-l" style="cursor:pointer">Načíst CSV / Excel jako CSV<input type="file" accept=".csv,.txt,text/csv" data-imp="${k}"></label><span class="sp"></span><button class="b sm" type="button" data-a="rcopy" data-k="${k}">Zkopírovat pro Aladina</button><button class="b sm" type="button" data-a="rreset" data-k="${k}">Vrátit uložené</button></div>`;
+
+function vRoz(){
+ const{chips,p}=rhHead('roz'),it=getR(p,'roz'),c=calcRoz(it);
+ const rows=it.map((r,i)=>{const x=c.rows[i];return`<tr class="ri"><td><input data-r="roz.${i}.n" value="${esc(r.n||'')}" aria-label="Položka"></td><td><input class="n" inputmode="decimal" data-r="roz.${i}.plan" value="${r.plan??''}" aria-label="Plán"></td><td><input class="n" inputmode="decimal" data-r="roz.${i}.skut" value="${r.skut??''}" aria-label="Skutečnost"></td><td><input class="n" inputmode="decimal" data-r="roz.${i}.hot" value="${r.hot??''}" aria-label="Hotovo v procentech"></td><td class="r num ${x.diff>0.5?'neg':x.diff<-0.5?'pos':''}">${x.diff?kc(x.diff):'—'}</td><td><button class="rx" type="button" data-a="rdel" data-k="roz" data-i="${i}" aria-label="Smazat položku">×</button></td></tr>`}).join('');
+ return chips+`<p class="hint">Rozpočet projektu <b>${esc(p.n)}</b> po položkách. Skutečnost jsou dosavadní náklady (z přijatých faktur), „hotovo“ je dokončenost položky v %. Odhad konečné ceny se spočítá jako skutečnost ÷ hotovo; bez údaje o dokončenosti se bere plán.</p>
+ ${it.length?`<div class="scroll"><table class="stack"><thead><tr><th>Položka</th><th class="r">Plán (Kč)</th><th class="r">Skutečnost (Kč)</th><th class="r">Hotovo (%)</th><th class="r">Odhad − plán</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr class="ri"><td>Celkem</td><td class="r num">${kc(c.plan)}</td><td class="r num">${kc(c.skut)}</td><td></td><td class="r num ${c.pct>0.5?'neg':c.pct<-0.5?'pos':''}">${kc(c.odhad-c.plan)}</td><td></td></tr></tfoot></table></div>`:'<div class="empty" style="padding:24px 0"><p>Rozpočet tohoto projektu zatím není zadaný. Přidej položky ručně nebo načti CSV (sloupce: položka; plán; skutečnost; hotovo %).</p></div>'}
+ ${c.z?`<div class="sug"><span class="mut">Odhad konečné ceny ${kc(c.odhad)} (${pctS(c.pct)} proti plánu) · návrh známky za rozpočet</span>${badge(c.z)}<span>${GR[c.z][0]}</span></div>`:''}
+ ${csvBtns('roz')}<p class="hint">Úpravy se ukládají jen v tomhle prohlížeči. Aby zůstaly trvale (i na jiném zařízení), klikni na „Zkopírovat pro Aladina“ a pošli mi to v chatu.</p>`;
+}
+function vHar(){
+ const{chips,p}=rhHead('har'),it=getR(p,'har'),c=calcHar(it);
+ const t=todayS(),ds=c.rows.flatMap(r=>[r.od,r.dok,r.konec].filter(Boolean)).concat([t]).sort(),a=ds[0],b=ds[ds.length-1],span=Math.max(1,ddiff(b,a)),pos=d=>Math.min(100,Math.max(0,ddiff(d,a)/span*100));
+ const gantt=c.rows.some(r=>r.dok)?`<div class="gantt">${it.map((r,i)=>{const x=c.rows[i];if(!x.dok)return'';const st=x.od||x.dok,e=x.konec&&x.konec>x.dok?x.konec:x.dok;return`<div class="gr"><span>${esc(r.n||'')}</span><div class="gt"><div class="gb${x.skluz>0?' late':''}" style="left:${pos(st)}%;width:${Math.max(1.5,pos(e)-pos(st))}%"><i style="width:${x.hot}%"></i></div></div></div>`}).join('')}<div class="gr"><span class="mut">${dfmt(a)}</span><div class="gt" style="background:none"><div class="gtoday" style="left:${pos(t)}%" title="dnes"></div><span class="mut" style="position:absolute;right:0;top:-2px">${dfmt(b)}</span></div></div></div>`:'';
+ const rows=it.map((r,i)=>{const x=c.rows[i];return`<tr class="ri"><td><input data-r="har.${i}.n" value="${esc(r.n||'')}" aria-label="Etapa"></td><td><input data-r="har.${i}.od" value="${esc(r.od||'')}" placeholder="RRRR-MM-DD" aria-label="Začátek"></td><td><input data-r="har.${i}.do" value="${esc(r.do||'')}" placeholder="RRRR-MM-DD" aria-label="Plánovaný konec"></td><td><input class="n" inputmode="numeric" data-r="har.${i}.hot" value="${r.hot??''}" aria-label="Hotovo v procentech"></td><td><input data-r="har.${i}.konec" value="${esc(r.konec||'')}" placeholder="RRRR-MM-DD" aria-label="Skutečný konec"></td><td class="r num ${x.skluz>0?'neg':''}">${x.dok?(x.skluz>0?'+'+x.skluz+'\u00a0'+dny(x.skluz)+(x.odhad?' (odhad)':''):'v plánu'):'—'}</td><td><button class="rx" type="button" data-a="rdel" data-k="har" data-i="${i}" aria-label="Smazat etapu">×</button></td></tr>`}).join('');
+ return chips+`<p class="hint">Harmonogram projektu <b>${esc(p.n)}</b>. Zadej začátek a plánovaný konec etapy (RRRR-MM-DD nebo D. M. RRRR), dokončenost v % a až bude hotovo, skutečný konec. Skluz se počítá z dokončených etap, z etap po termínu a u rozběhlých etap z odhadu, jak moc zaostávají za časem.</p>
+ ${gantt}${it.length?`<div class="scroll"><table class="stack"><thead><tr><th>Etapa</th><th>Začátek</th><th>Plán. konec</th><th class="r">Hotovo (%)</th><th>Skut. konec</th><th class="r">Skluz</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty" style="padding:24px 0"><p>Harmonogram tohoto projektu zatím není zadaný. Přidej etapy ručně nebo načti CSV (sloupce: etapa; začátek; plánovaný konec; hotovo %; skutečný konec).</p></div>'}
+ ${c.z?`<div class="sug"><span class="mut">Největší skluz ${c.skluz>0?c.skluz+' '+dny(c.skluz):'žádný'} · návrh známky za harmonogram</span>${badge(c.z)}<span>${GR[c.z][0]}</span></div>`:''}
+ ${csvBtns('har')}<p class="hint">Úpravy se ukládají jen v tomhle prohlížeči. Aby zůstaly trvale, klikni na „Zkopírovat pro Aladina“ a pošli mi to v chatu.</p>`;
+}
+function parseCsv(txt,k){
+ const lines=txt.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return[];
+ const sep=lines[0].includes(';')?';':lines[0].includes('\t')?'\t':',';
+ const cells=l=>l.split(sep).map(x=>x.trim().replace(/^"|"$/g,''));
+ let rows=lines.map(cells);
+ const first=rows[0];
+ if(k==='roz'?isNaN(parseFloat((first[1]||'').replace(/\s/g,'').replace(',','.'))):!pdate(first[1]))rows=rows.slice(1);
+ return rows.filter(r=>r[0]).map(r=>k==='roz'?{n:r[0],plan:pnum(r[1]),skut:pnum(r[2]),hot:r[3]===undefined||r[3]===''?'':pnum(r[3])}:{n:r[0],od:pdate(r[1]),do:pdate(r[2]),hot:r[3]===undefined||r[3]===''?'':pnum(r[3]),konec:pdate(r[4])});
+}
+
 /* --- Pravidla --- */
 function vPra(){
  const qs=quarters().slice(0,Math.max(4,quarters().filter(q=>q.od<=todayS()).length));
@@ -501,7 +592,7 @@ function render(){
  renderTabs();renderBanner();
  if(!D){renderLock();return}
  setStat(demo?'Ukázka':'Aktualizováno '+dfmt(D.upraveno||todayS()));
- const body={vys:vVys,bon:vBon,pro:vPro,pod:vPod,pra:vPra}[ui.view]();
+ const body={vys:vVys,bon:vBon,pro:vPro,pod:vPod,pra:vPra,roz:vRoz,har:vHar}[ui.view]();
  $('#app').innerHTML=summary()+`<section class="card" aria-label="${VIEWS.find(v=>v[0]===ui.view)[1]}">${body}</section>`;
 }
 
@@ -531,11 +622,23 @@ document.addEventListener('click',e=>{
  else if(a==='q'){ui.q=+t.dataset.q;ui.view='bon';render()}
  else if(a==='pm'){ui.pm=t.dataset.m;render()}
  else if(a==='pod'){ui.pm=t.dataset.m;ui.view='pod';render();scrollTo({top:0})}
+
+ else if(a==='rp'){ui.rp=t.dataset.p;render()}
+ else if(a==='radd'){const p=D.projekty.find(x=>x.id===ui.rp),k=t.dataset.k,it=getR(p,k).slice();it.push(k==='roz'?{n:'',plan:'',skut:'',hot:''}:{n:'',od:'',do:'',hot:'',konec:''});setR(p,k,it);render()}
+ else if(a==='rdel'){const p=D.projekty.find(x=>x.id===ui.rp),k=t.dataset.k,it=getR(p,k).slice();it.splice(+t.dataset.i,1);setR(p,k,it);render()}
+ else if(a==='rreset'){const p=D.projekty.find(x=>x.id===ui.rp);if(confirm('Zahodit úpravy v tomhle prohlížeči a vrátit uložená data?')){if(OV[p.id])delete OV[p.id][t.dataset.k];saveOV();render()}}
+ else if(a==='rcopy'){const p=D.projekty.find(x=>x.id===ui.rp),k=t.dataset.k,txt=`Ulož ${k==='roz'?'rozpočet':'harmonogram'} projektu ${p.n} (id ${p.id}) do dat:\n`+JSON.stringify(getR(p,k));(navigator.clipboard?.writeText(txt)||Promise.reject()).then(()=>toast('Zkopírováno – vlož to do chatu s Aladinem'),()=>{prompt('Zkopíruj text:',txt)})}
  else if(a==='demo')startDemo();
  else if(a==='enddemo')endDemo();
  else if(a==='print')print();
  else if(a==='copy'){const txt=podText(ui.pm);(navigator.clipboard?.writeText(txt)||Promise.reject()).then(()=>toast('Zkopírováno – vlož to do chatu s Aladinem'),()=>{prompt('Zkopíruj text:',txt)})}
  else if(a==='clearpod'){if(confirm('Vymazat podklady za '+mlow(ui.pm)+'?')){delete POD[ui.pm];savePod();render()}}
+});
+document.addEventListener('change',e=>{
+ const r=e.target.dataset?.r;
+ if(r){const[k,i,f]=r.split('.'),p=D.projekty.find(x=>x.id===ui.rp),it=getR(p,k).map(x=>({...x}));it[+i][f]=e.target.value;setR(p,k,it);render();return}
+ const k=e.target.dataset?.imp;
+ if(k&&e.target.files[0]){const fr=new FileReader();fr.onload=()=>{const p=D.projekty.find(x=>x.id===ui.rp),it=parseCsv(String(fr.result),k);if(!it.length){toast('V souboru jsem nenašel žádné řádky');return}setR(p,k,it);render();toast('Načteno '+it.length+' řádků')};fr.readAsText(e.target.files[0],'utf-8')}
 });
 document.addEventListener('input',e=>{
  const f=e.target.dataset?.f;if(!f)return;const[pid,key]=f.split('.');
