@@ -437,7 +437,7 @@ function vVys(){
  const cm=ps.filter(p=>h.projekty?.[p.id]?.k).map(p=>`<div class="cmt"><b>${esc(p.n)}:</b> ${esc(h.projekty[p.id].k)}</div>`).join('');
  const q=qOf(m),cq=q?calcQ(q):null;
  return chips+`<article class="paper">
-  <div class="ph"><div><div class="ttl">VYSVĚDČENÍ</div><div class="sub">KPI za ${mlow(m)} · ${q?qLab(q)+' ('+qRange(q)+')':''}</div></div>
+  <div class="ph"><div><div class="ttl">VYSVĚDČENÍ</div><div class="sub">KPI za ${mlow(m)} · ${q?qLab(q)+' ('+qRange(q)+')':''}${h.zkusebni?' · <b class="warn">zkušební data</b>':''}</div></div>
   <div class="prosp"><span>Celkový prospěch</span><b class="${c.prosp==='neprospěl'?'neg':c.prosp.includes('vyznam')?'pos':''}">${c.prosp}</b><span>průměr ${c.avg?dec(c.avg):'—'} · plnění ${pc(c.score)}</span></div></div>
   <div class="scroll"><table><thead>${head}</thead><tbody>${rows}${orow}${prow}</tbody></table></div>
   <div class="slovni">${h.shrnuti?`<div class="sh"><b>Slovní hodnocení.</b> ${esc(h.shrnuti)}</div>`:''}${cm}</div>
@@ -483,26 +483,25 @@ function vPro(){
 }
 
 /* --- Podklady --- */
+function podAktivni(m,p){const h=getR(p,'har').map(x=>pdate(x.od)).filter(Boolean).sort()[0];return !h||h<=m+'-'+pad(lastDay(m))}
+function podP(m){if(!POD[m]&&D.podklady?.[m])return D.podklady[m];return POD[m]||{}}
 function vPod(){
  const ms=monthList();if(!ui.pm||!ms.includes(ui.pm))ui.pm=ms.includes(curM())?curM():ms[ms.length-1];
- const m=ui.pm,q=qOf(m),A=(q?activeQ(q):[]).filter(p=>p.deadline.slice(0,7)>=addM(m,-1)||H(m)?.projekty?.[p.id]),kp=KP();
- const P=POD[m]||{};
+ const m=ui.pm,q=qOf(m),A=(q?activeQ(q):[]).filter(p=>podAktivni(m,p)&&(p.deadline.slice(0,7)>=addM(m,-1)||H(m)?.projekty?.[p.id]));
+ const P=podP(m);
  const chips=`<div class="chips" role="tablist" aria-label="Měsíc">${ms.map(k=>`<button type="button" role="tab" class="chip${k===m?' on':''}" aria-selected="${k===m}" data-a="pm" data-m="${k}">${mname(k)}<small>${H(k)?'hodnoceno':POD[k]?'rozepsáno':''}</small></button>`).join('')}</div>`;
- const ph={harmonogram:'Kde stavba je proti plánu, skluzy, důvody…',rozpocet:'Utraceno vs. rozpočet, vícepráce…',kvalita:'Vady, reklamace, jak se řeší…',akvizice:'Co se vyjednalo ve smlouvě…',leasing:'Nájemníci, prodej, zájemci…'};
- const forms=A.map(p=>`<div class="pod"><h3>${esc(p.n)} <span class="mut" style="font:400 13px Inter,sans-serif">termín ${dfmt(p.deadline)}</span></h3><div class="fl">${kp.map(k=>`<label>${esc(k.n)}<textarea data-f="${p.id}.${k.id}" placeholder="${esc(ph[k.id]||'')}">${esc(P[p.id]?.[k.id]||'')}</textarea></label>`).join('')}</div></div>`).join('');
+ const forms=A.map(p=>`<label class="pod" style="display:block"><b>${esc(p.n)}</b> <span class="mut" style="font-size:13px">termín ${dfmt(p.deadline)}</span><textarea data-f="${p.id}.x" placeholder="Jednou dvěma větami: skluz, náklady, vady, smlouva, nájem…" style="width:100%;margin-top:6px;min-height:54px;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:8px 10px;font-size:16px;color:var(--ink);resize:vertical">${esc(P[p.id]?.x||'')}</textarea></label>`).join('');
  const cil=Math.round((D.nastaveni.prispevkuTydne||3)*lastDay(m)/7);
- return chips+`<p class="hint">Sem si během měsíce piš, jak se daří. Ukládá se jen v tomhle prohlížeči. Na konci měsíce klikni na „Zkopírovat pro Aladina“, vlož text do chatu a napiš „udělej KPI hodnocení za ${mlow(m)}“.</p>
- ${forms||'<p class="hint">V tomhle měsíci nejsou žádné projekty.</p>'}
- <div class="pod"><h3>Sociální sítě</h3><div class="fl"><label>Počet příspěvků za měsíc (cíl ${cil})<input type="number" min="0" inputmode="numeric" data-f="_soc.pocet" value="${esc(P._soc?.pocet??'')}"></label><label>Poznámka, odkazy<textarea data-f="_soc.pozn">${esc(P._soc?.pozn||'')}</textarea></label></div></div>
- <div class="pod"><h3>Ostatní</h3><div class="fl"><label>Co dalšího má Aladin vědět<textarea data-f="_obec.text">${esc(P._obec?.text||'')}</textarea></label></div></div>
- <div class="acts"><button class="b pri" type="button" data-a="copy">Zkopírovat pro Aladina</button><span class="sp"></span><button class="b sm" type="button" data-a="clearpod">Vymazat podklady za ${mshort(m)}</button></div>`;
+ return chips+`<p class="hint">Stačí pár slov ke každému projektu a počet příspěvků. Co nenapíšeš, to se nehodnotí. Ukládá se jen v tomhle prohlížeči.</p>
+ ${forms||'<p class="hint">V tomhle měsíci nejsou žádné rozběhnuté projekty.</p>'}
+ <label class="pod fl" style="display:block"><b>Sociální sítě</b> <span class="mut" style="font-size:13px">počet příspěvků za měsíc, cíl ${cil}</span><input type="number" min="0" inputmode="numeric" data-f="_soc.pocet" value="${esc(P._soc?.pocet??'')}" style="width:120px;margin-top:6px"></label>
+ <div class="acts"><button class="b pri" type="button" data-a="copy">Zkopírovat pro Aladina</button><span class="sp"></span><button class="b sm" type="button" data-a="clearpod">Vymazat podklady</button></div>`;
 }
 function podText(m){
- const P=POD[m]||{},q=qOf(m),kp=KP(),A=(q?activeQ(q):[]);
+ const P=podP(m),q=qOf(m),A=(q?activeQ(q):[]).filter(p=>podAktivni(m,p));
  let t=`Udělej KPI hodnocení za ${mlow(m)}. Podklady:\n`;
- A.forEach(p=>{const x=P[p.id];if(!x)return;const l=kp.filter(k=>x[k.id]?.trim()).map(k=>`- ${k.n}: ${x[k.id].trim()}`);if(l.length)t+=`\n${p.n}${p.misto?', '+p.misto:''}\n${l.join('\n')}\n`});
- if(P._soc&&(P._soc.pocet!==''&&P._soc.pocet!=null||P._soc.pozn))t+=`\nSociální sítě: ${P._soc.pocet??'?'} příspěvků${P._soc.pozn?' – '+P._soc.pozn:''}\n`;
- if(P._obec?.text)t+=`\nOstatní: ${P._obec.text}\n`;
+ A.forEach(p=>{const x=P[p.id]?.x?.trim();if(x)t+=`\n${p.n}${p.misto?', '+p.misto:''}: ${x}\n`});
+ if(P._soc&&P._soc.pocet!==''&&P._soc.pocet!=null)t+=`\nSociální sítě: ${P._soc.pocet} příspěvků\n`;
  return t;
 }
 
@@ -642,7 +641,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
  const f=e.target.dataset?.f;if(!f)return;const[pid,key]=f.split('.');
- const m=ui.pm;POD[m]=POD[m]||{};POD[m][pid]=POD[m][pid]||{};POD[m][pid][key]=e.target.value;savePod();
+ const m=ui.pm;POD[m]=POD[m]||JSON.parse(JSON.stringify(D.podklady?.[m]||{}));POD[m][pid]=POD[m][pid]||{};POD[m][pid][key]=e.target.value;savePod();
 });
 $('#b-lock').addEventListener('click',()=>{localStorage.removeItem(LSP);D=null;REAL=null;demo=false;render()});
 
