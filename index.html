@@ -131,6 +131,39 @@ td.mut,.mut{color:var(--mut)}
 #toast[hidden]{display:none}
 @media(max-width:600px){.kp{grid-template-columns:1fr 1fr}.k{padding:10px 12px}.k b{font-size:20px}.bar{grid-template-columns:1fr auto}.bar .trk{grid-column:1/-1;order:3}.g{width:34px;height:34px;font-size:18px}.ph{align-items:flex-start}.prosp{text-align:left}}
 @media print{.top,#banner,.chips,.noprint{display:none!important}body{background:#fff}main{padding:0}.card{border:0;padding:0}}
+/* čistý minimalistický vzhled */
+:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#202124;--mut:#70757a;--line:#e3e3e3;--soft:#f8f9fa;--co:#202124;--co2:#1a73e8;--paper:#fff;--pos:#137333;--neg:#c5221f;--warn:#b06000}
+body{background:#fff}
+.top{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+.top h1{font-size:20px}
+#tabs button{border-color:transparent;color:#5f6368}
+#tabs button:hover{background:var(--soft)}
+#tabs button.on{background:#f1f3f4;color:var(--ink);border-color:transparent}
+.top .add{background:#fff;color:var(--ink);border:1px solid var(--line)}
+#stat{color:var(--mut);opacity:1}
+main{max-width:1200px}
+.card{border:0;border-radius:0;padding:0}
+.k{border-radius:8px}
+.k.y b{background:none;padding:0}
+.chip{border-radius:8px}
+.chip.on{background:#f1f3f4;border-color:#f1f3f4;color:var(--ink)}.chip.on small{color:var(--mut)}
+.b.pri{background:#202124;border-color:#202124}
+.paper{background:#fff;border:0;border-radius:0;box-shadow:none;padding:0}
+.paper::before{display:none}
+.ph{border-bottom:1px solid var(--line)}
+.ph .ttl{font-size:26px;letter-spacing:0;color:var(--ink)}
+.g{border-radius:6px;font-weight:500}
+.cmt{border-left-color:var(--line)}
+.sign i{color:var(--ink)}
+.slovni .sh{background:var(--soft)}
+.pc{border-radius:8px}
+.g{border:0}
+.g1{background:#e6f4ea;color:#137333}.g2{background:#f1f8e9;color:#33691e}.g3{background:#fef7e0;color:#b06000}.g4{background:#fdeee3;color:#b04a00}.g5{background:#fce8e6;color:#c5221f}
+.trk{height:6px;background:#eceff1;border-radius:3px}.trk i{background:#5f6368;border-radius:3px}
+#banner{background:var(--soft);color:var(--ink);border-bottom:1px solid var(--line)}
+#banner button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px}
+@media(max-width:600px){.top{padding:8px 12px;gap:6px 10px}.top h1{font-size:18px}#tabs{flex-basis:100%;order:3}#stat{display:none}.g{width:30px;height:30px;font-size:16px}.g.s{width:24px;height:24px;font-size:13px}}
+@media print{.top{display:none}}
 </style>
 </head>
 <body>
@@ -168,7 +201,7 @@ const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const GR={1:['výborně','#9fe6c0'],2:['chvalitebně','#d4ee9c'],3:['dobře','#f7e28f'],4:['dostatečně','#f5c79c'],5:['nedostatečně','#f2a7b6']};
 const PL={1:1,2:.75,3:.5,4:.25,5:0};
 const okG=z=>z>=1&&z<=5&&Number.isInteger(z)?z:null;
-const badge=(z,s)=>z?`<span class="g${s?' s':''}" style="background:${GR[z][1]}" title="${z} – ${GR[z][0]}">${z}</span>`:`<span class="g na${s?' s':''}" title="nehodnoceno">–</span>`;
+const badge=(z,s)=>z?`<span class="g g${z}${s?' s':''}" title="${z} – ${GR[z][0]}">${z}</span>`:`<span class="g na${s?' s':''}" title="nehodnoceno">–</span>`;
 
 const LSP='kpi-vysvedceni-heslo',LSPOD='kpi-vysvedceni-podklady-v1';
 let D=null,REAL=null,demo=false,ENC=null;
